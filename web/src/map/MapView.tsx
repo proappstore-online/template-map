@@ -15,7 +15,8 @@ interface Props {
   picking?: boolean
   /** Shown while the tile layer cannot load (offline). */
   offline?: boolean
-  className?: string
+  /** Give it a size and `relative` or `absolute`: with both, `relative` wins and an `inset-0` map is 0 px tall. */
+  className: string
 }
 
 /**
@@ -135,7 +136,7 @@ export function MapView({ view, onViewChange, markers, selectedId, onSelect, onP
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onWheel={onWheel}
-      className={`relative select-none overflow-hidden bg-paper-deep outline-none focus-visible:ring-2 focus-visible:ring-[var(--sky)] ${picking ? 'cursor-crosshair' : 'cursor-grab'} ${className ?? ''}`}
+      className={`select-none overflow-hidden bg-paper-deep outline-none focus-visible:ring-2 focus-visible:ring-[var(--sky)] ${picking ? 'cursor-crosshair' : 'cursor-grab'} ${className}`}
       style={{ touchAction: 'none' }}
     >
       {tiles.map((t) => (

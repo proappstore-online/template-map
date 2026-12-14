@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { navigate } from '@proappstore/sdk'
 import { Button } from '@proappstore/sdk/ui'
 import { app, q, x, imageUrl, when, fmtCoord, RECORD, type Category, type Place } from '../api'
-import { Badge, Section, State, stateFor } from '../components'
+import { Badge, Link, Section, State, stateFor } from '../components'
 import { useCategories } from '../hooks'
 
 export function PlaceDetail({ place, category, onChanged, compact }: { place: Place; category?: Category; onChanged: () => Promise<void>; compact?: boolean }) {
@@ -17,7 +18,7 @@ export function PlaceDetail({ place, category, onChanged, compact }: { place: Pl
     if (!confirm(`Delete "${place.name}"?`)) return
     const changed = await x('delete_place', { id: place.id })
     if (!changed) { setMsg('Not allowed.'); return }
-    location.hash = '#/'
+    navigate('/')
   }
   return (
     <article aria-label={place.name}>
@@ -27,10 +28,10 @@ export function PlaceDetail({ place, category, onChanged, compact }: { place: Pl
       <p className="text-xs text-muted">{fmtCoord(place.lat)}, {fmtCoord(place.lng)} · by {place.owner_name || 'a member'} · {when(place.updated_at)} {place.status === 'hidden' ? <Badge value="hidden" /> : null}</p>
       {place.description ? <p className="mt-3 whitespace-pre-wrap text-sm text-ink">{place.description}</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
-        <a href={`#/p/${place.id}`} className="self-center text-sm text-accent hover:underline">{compact ? 'Open' : ''}</a>
+        <Link href={`/place/${place.id}`} className="self-center text-sm text-accent hover:underline">{compact ? 'Open' : ''}</Link>
         <a href={`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=16/${place.lat}/${place.lng}`} target="_blank" rel="noreferrer" className="self-center text-sm text-muted hover:underline">Directions ↗</a>
         {mine ? <>
-          <Button size="sm" variant="secondary" onClick={() => { location.hash = `#/p/${place.id}/edit` }}>Edit</Button>
+          <Button size="sm" variant="secondary" onClick={() => navigate(`/place/${place.id}/edit`)}>Edit</Button>
           {place.status === 'active' ? <Button size="sm" variant="ghost" onClick={() => setStatus('hidden')}>Hide</Button> : <Button size="sm" onClick={() => setStatus('active')}>Show</Button>}
           <Button size="sm" variant="danger" onClick={remove}>Delete</Button>
         </> : null}
@@ -50,7 +51,7 @@ export function PlacePage({ id }: { id: string }) {
   }
   useEffect(() => { load() }, [id])
   return (
-    <Section title={place?.name ?? RECORD.noun[0]!.toUpperCase() + RECORD.noun.slice(1)} action={<a href={`#/?sel=${id}`} className="text-sm text-accent hover:underline">Show on map</a>}>
+    <Section title={place?.name ?? RECORD.noun[0]!.toUpperCase() + RECORD.noun.slice(1)} action={<Link href={`/?sel=${id}`} className="text-sm text-accent hover:underline">Show on map</Link>}>
       {error ? <State kind={stateFor(error)} action={<Button size="sm" variant="secondary" onClick={load}>Retry</Button>} /> : null}
       {!error && place === undefined ? <State kind="loading" /> : null}
       {!error && place === null ? <State kind="empty" title="Not found" description="It may have been removed or hidden by its owner." /> : null}

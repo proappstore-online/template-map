@@ -4,7 +4,7 @@ import { test, expect, hasSession } from '../fixtures'
 // text, by Tab and Enter, without touching the map.
 test('the list page reaches the same records by keyboard', async ({ app }) => {
   test.skip(!hasSession, 'needs an e2e session')
-  await app.goto('/#/list')
+  await app.goto('/list')
   await expect(app.getByRole('heading', { level: 1 })).toContainText(/all/i)
   const list = app.getByRole('list', { name: /list/i })
   await expect(list).toBeVisible()
@@ -18,15 +18,15 @@ test('the list page reaches the same records by keyboard', async ({ app }) => {
   }
   await links.first().focus()
   await app.keyboard.press('Enter')
-  await expect(app).toHaveURL(/#\/p\//)
+  await expect(app).toHaveURL(/\/place\//)
   await expect(app.getByRole('article')).toBeVisible()
 })
 
 test('map and list agree on the record count (parity)', async ({ app }) => {
   test.skip(!hasSession, 'needs an e2e session')
-  await app.goto('/#/list')
+  await app.goto('/list')
   const listCount = await app.getByRole('list', { name: /list/i }).getByRole('link').count()
-  await app.goto('/#/')
+  await app.goto('/')
   // Zoom the map out so the viewport holds everything the list holds.
   const zoomOut = app.getByRole('button', { name: 'Zoom out' })
   for (let i = 0; i < 8; i++) await zoomOut.click()

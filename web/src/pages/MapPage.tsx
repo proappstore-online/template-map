@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { navigate, useRoute } from '@proappstore/sdk'
 import { Button } from '@proappstore/sdk/ui'
 import { DEFAULT_VIEW, RECORD, type Filters, type Place } from '../api'
-import { PlaceCard, State, stateFor } from '../components'
+import { Link, PlaceCard, State, stateFor } from '../components'
 import { useCategories, useGeolocation, useOnline, usePlaces } from '../hooks'
 import { MapView, type MapView as View } from '../map/MapView'
 import { distanceKm, fitBounds, type Bounds } from '../map/geo'
@@ -15,7 +16,8 @@ const VIEW_KEY = 'APPNAME:map-view'
  * clustered; a side panel (desktop) or bottom sheet (mobile) with the same rows
  * as a keyboard-navigable list; selection opens the detail panel.
  */
-export function MapPage({ selected }: { selected: string | null }) {
+export function MapPage() {
+  const selected = useRoute().query.get('sel')
   const online = useOnline()
   const { categories, byId } = useCategories()
   const geo = useGeolocation()
@@ -48,7 +50,7 @@ export function MapPage({ selected }: { selected: string | null }) {
   const places = state.kind === 'ready' ? state.places : []
   const sorted = useMemo(() => (geo.position ? [...places].sort((a, b) => distanceKm(a, geo.position!) - distanceKm(b, geo.position!)) : places), [places, geo.position])
   const markers = useMemo(() => places.map((p) => ({ id: p.id, lat: p.lat, lng: p.lng, label: p.name, color: byId.get(p.category_id ?? '')?.color })), [places, byId])
-  const select = (id: string | null) => { location.hash = id ? `#/?sel=${id}` : '#/'; if (id) setSheetOpen(true) }
+  const select = (id: string | null) => { navigate(id ? `/?sel=${id}` : '/'); if (id) setSheetOpen(true) }
   const selectedPlace: Place | undefined = places.find((p) => p.id === selected)
 
   return (
@@ -56,7 +58,7 @@ export function MapPage({ selected }: { selected: string | null }) {
       <div className="relative flex-1">
         <MapView view={view} onViewChange={onViewChange} markers={markers} selectedId={selected} onSelect={select} offline={!online} className="absolute inset-0" />
         <div className="absolute left-2 right-14 top-2 z-10 rounded-pas border border-line bg-panel-strong p-2 shadow md:right-auto md:w-[28rem]">
-          <FilterBar value={filter} onChange={setFilter} categories={categories} onLocate={geo.locate} locating={geo.busy} extra={<a href="#/new" className="text-sm font-semibold text-accent hover:underline">+ Add</a>} />
+          <FilterBar value={filter} onChange={setFilter} categories={categories} onLocate={geo.locate} locating={geo.busy} extra={<Link href="/new" className="text-sm font-semibold text-accent hover:underline">+ Add</Link>} />
           {geo.error ? <p role="alert" className="mt-1 text-xs text-danger">{geo.error}</p> : null}
         </div>
         <button type="button" onClick={() => setSheetOpen((o) => !o)} aria-expanded={sheetOpen} aria-controls="map-sheet" className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-line bg-panel-strong px-4 py-2 text-sm font-semibold text-ink shadow md:hidden">
@@ -73,13 +75,13 @@ export function MapPage({ selected }: { selected: string | null }) {
           <div className="p-4">
             <div className="mb-2 flex items-center justify-between text-xs text-muted">
               <span>{state.kind === 'ready' ? `${state.total} in view${state.total > state.places.length ? ` (showing ${state.places.length})` : ''}` : ''}</span>
-              <a href="#/list" className="font-semibold text-accent hover:underline">Full list</a>
+              <Link href="/list" className="font-semibold text-accent hover:underline">Full list</Link>
             </div>
             {state.kind === 'loading' ? <State kind="loading" /> : null}
             {state.kind === 'offline' || state.kind === 'denied' || state.kind === 'error' ? <State kind={stateFor(new Error(state.message))} action={<Button size="sm" variant="secondary" onClick={reload}>Retry</Button>} /> : null}
-            {state.kind === 'ready' && sorted.length === 0 ? <State kind="empty" title={`No ${RECORD.plural} in this area`} description="Zoom out, clear the filters, or add one." action={<a href="#/new" className="text-sm font-semibold text-accent hover:underline">Add a {RECORD.noun}</a>} /> : null}
+            {state.kind === 'ready' && sorted.length === 0 ? <State kind="empty" title={`No ${RECORD.plural} in this area`} description="Zoom out, clear the filters, or add one." action={<Link href="/new" className="text-sm font-semibold text-accent hover:underline">Add a {RECORD.noun}</Link>} /> : null}
             <ul aria-label={`${RECORD.plural} list`} className="space-y-2">
-              {sorted.map((p) => <PlaceCard key={p.id} place={p} category={byId.get(p.category_id ?? '')} selected={p.id === selected} onSelect={() => select(p.id)} />)}
+              {sorted.map((p) => <PlaceCard key={p.id} place={p} category={byId.get(p.category_id ?? '')} selected={p.id === selected} href={`/?sel=${p.id}`} />)}
             </ul>
           </div>
         )}

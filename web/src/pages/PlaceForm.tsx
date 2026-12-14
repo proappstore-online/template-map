@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Input } from '@proappstore/sdk/ui'
-import { app, q, x, imageUrl, uploadPhoto, DEFAULT_VIEW, GEOCODING_ENABLED, RECORD, STORAGE_ENABLED, type Place } from '../api'
+import { navigate, useLeaveGuard } from '@proappstore/sdk'
+import { Button, Input, PhotosInput } from '@proappstore/sdk/ui'
+import { app, q, x, DEFAULT_VIEW, GEOCODING_ENABLED, RECORD, STORAGE_ENABLED, type Place } from '../api'
 import { Field, Section, State, TextArea, selectClass, stateFor } from '../components'
 import { useCategories } from '../hooks'
 import { MapView, type MapView as View } from '../map/MapView'
@@ -13,16 +14,21 @@ export function PlaceForm({ id }: { id?: string }) {
   const { categories } = useCategories()
   const [d, setD] = useState<Draft>(EMPTY)
   const [view, setView] = useState<View>(DEFAULT_VIEW)
+  const [savedPhoto, setSavedPhoto] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [notice, setNotice] = useState('')
-  const set = (patch: Partial<Draft>) => setD((prev) => ({ ...prev, ...patch }))
+  const set = (patch: Partial<Draft>) => { setD((prev) => ({ ...prev, ...patch })); setDirty(true) }
+  useLeaveGuard(dirty, `Leave without saving this ${RECORD.noun}?`)
   const point = d.lat !== '' && d.lng !== '' && !Number.isNaN(Number(d.lat)) && !Number.isNaN(Number(d.lng)) ? { lat: Number(d.lat), lng: Number(d.lng) } : null
 
   useEffect(() => {
     if (!id) return
     q<Place>('get_place', { id }).then(([p]) => {
       if (!p || p.owner_id !== app.auth.user?.id) { setError(Object.assign(new Error('not yours'), { status: 403 })); return }
+      setSavedPhoto(p.image_key)
       setD({ name: p.name, description: p.description, address: p.address, category_id: p.category_id ?? '', lat: String(p.lat), lng: String(p.lng), image_key: p.image_key })
       setView({ center: { lat: p.lat, lng: p.lng }, zoom: 15 })
     }).catch(setError)
@@ -45,11 +51,6 @@ export function PlaceForm({ id }: { id?: string }) {
       setView({ center: { lat: pos.coords.latitude, lng: pos.coords.longitude }, zoom: 15 })
     }, () => setNotice('Could not get your location.'))
   }
-  async function addPhoto(files: FileList | null) {
-    if (!files?.[0]) return
-    setBusy(true)
-    try { set({ image_key: await uploadPhoto(files[0]) }) } catch (e) { setNotice(e instanceof Error ? e.message : 'Upload failed') } finally { setBusy(false) }
-  }
   async function submit(e: FormEvent) {
     e.preventDefault()
     const user = app.auth.user
@@ -59,7 +60,9 @@ export function PlaceForm({ id }: { id?: string }) {
       const params = { name: d.name.trim(), description: d.description, address: d.address.trim(), category_id: d.category_id || null, lat: point.lat, lng: point.lng, image_key: d.image_key }
       const changed = id ? await x('update_place', { id, ...params }) : await x('create_place', { id: crypto.randomUUID(), owner_name: user.name, ...params })
       if (!changed) throw new Error('Nothing was saved: check the coordinates and category, and that this record is yours.')
-      location.hash = id ? `#/p/${id}` : '#/'
+      // Delete a replaced photo only now that the record no longer shows it. A key is u/<user id>/<path>.
+      if (savedPhoto && savedPhoto !== d.image_key) await app.storage.deleteUserPublic(savedPhoto.split('/').slice(2).join('/')).catch(() => {})
+      navigate(id ? `/place/${id}` : '/', { force: true }) // Saved, so do not ask.
     } catch (err) { setError(err) } finally { setBusy(false) }
   }
 
@@ -86,17 +89,12 @@ export function PlaceForm({ id }: { id?: string }) {
             <Field label="Latitude"><Input aria-label="Latitude" type="number" step="any" min={-90} max={90} value={d.lat} onChange={(e) => set({ lat: e.target.value })} /></Field>
             <Field label="Longitude"><Input aria-label="Longitude" type="number" step="any" min={-180} max={180} value={d.lng} onChange={(e) => set({ lng: e.target.value })} /></Field>
           </div>
-          {STORAGE_ENABLED ? (
-            <Field label="Photo">
-              <input aria-label="Photo" type="file" accept="image/*" onChange={(e) => addPhoto(e.target.files)} className="block text-sm text-muted" />
-            </Field>
-          ) : null}
-          {d.image_key ? <div className="flex items-center gap-2"><img src={imageUrl(d.image_key)} alt="" className="h-16 w-24 rounded-pas-sm object-cover" /><Button type="button" variant="ghost" size="sm" onClick={() => set({ image_key: null })}>Remove photo</Button></div> : null}
+          {STORAGE_ENABLED ? <PhotosInput app={app} label="Photo" max={1} value={d.image_key ? [d.image_key] : []} onChange={([key]) => set({ image_key: key ?? null })} onBusyChange={setUploading} /> : null}
           {notice ? <p role="status" className="text-sm text-muted">{notice}</p> : null}
           {error && !(id && (error as { status?: number }).status === 403) ? <State kind={stateFor(error)} description={error instanceof Error ? error.message : undefined} /> : null}
           <div className="flex gap-2">
-            <Button type="submit" loading={busy}>{id ? 'Save' : 'Add to the map'}</Button>
-            <Button type="button" variant="ghost" onClick={() => { location.hash = id ? `#/p/${id}` : '#/' }}>Cancel</Button>
+            <Button type="submit" loading={busy} disabled={uploading}>{id ? 'Save' : 'Add to the map'}</Button>
+            <Button type="button" variant="ghost" onClick={() => navigate(id ? `/place/${id}` : '/')}>Cancel</Button>
           </div>
         </div>
         <div>
@@ -108,7 +106,7 @@ export function PlaceForm({ id }: { id?: string }) {
             selectedId="draft"
             picking
             onPick={(p) => set({ lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) })}
-            className="h-80 rounded-pas border border-line md:h-[28rem]"
+            className="relative h-80 rounded-pas border border-line md:h-[28rem]"
           />
         </div>
       </form>

@@ -1,7 +1,21 @@
-import type { ReactNode, TextareaHTMLAttributes } from 'react'
+import type { AnchorHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
+import { navigate, useDocumentTitle } from '@proappstore/sdk'
 import { ActionError, imageUrl, type Category, type Place } from './api'
 
+/** A real link, so it can be copied or opened in a new tab; an ordinary click does not load the page again. */
+export function Link({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+  return (
+    <a href={href} {...rest} onClick={(e) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      e.preventDefault()
+      navigate(href)
+    }} />
+  )
+}
+
+/** A screen: its heading, and its name in the browser tab. */
 export function Section({ title, action, children, flush }: { title: string; action?: ReactNode; children: ReactNode; flush?: boolean }) {
+  useDocumentTitle(`${title} — APPNAME`)
   return (
     <section className={flush ? 'w-full' : 'mx-auto w-full max-w-5xl px-4 py-6 sm:px-6'}>
       {flush ? null : (
@@ -70,12 +84,11 @@ export function stateFor(e: unknown): 'offline' | 'denied' | 'error' {
   return 'error'
 }
 
-export function PlaceCard({ place, category, selected, onSelect }: { place: Place; category?: Category; selected?: boolean; onSelect?: () => void }) {
+export function PlaceCard({ place, category, selected, href = `/place/${place.id}` }: { place: Place; category?: Category; selected?: boolean; href?: string }) {
   return (
     <li>
-      <a
-        href={`#/p/${place.id}`}
-        onClick={onSelect ? (e) => { e.preventDefault(); onSelect() } : undefined}
+      <Link
+        href={href}
         aria-current={selected ? 'true' : undefined}
         className={`flex gap-3 rounded-pas-sm border p-3 hover:bg-panel ${selected ? 'border-accent' : 'border-line'}`}
       >
@@ -85,7 +98,7 @@ export function PlaceCard({ place, category, selected, onSelect }: { place: Plac
           <span className="block truncate text-xs text-muted">{[category?.name, place.address].filter(Boolean).join(' · ') || `${place.lat.toFixed(3)}, ${place.lng.toFixed(3)}`}</span>
           {place.status === 'hidden' ? <span className="mt-1 inline-block"><Badge value="hidden" /></span> : null}
         </span>
-      </a>
+      </Link>
     </li>
   )
 }

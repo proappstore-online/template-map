@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@proappstore/sdk/ui'
 import { RECORD, type Filters } from '../api'
-import { PlaceCard, Section, State, stateFor } from '../components'
+import { Link, PlaceCard, Section, State, stateFor } from '../components'
 import { useCategories, useGeolocation, usePlaces } from '../hooks'
 import { distanceKm } from '../map/geo'
 import { FilterBar, type FilterValues } from './FilterBar'
@@ -19,7 +19,7 @@ export function ListPage() {
   const sorted = useMemo(() => (geo.position ? [...places].sort((a, b) => distanceKm(a, geo.position!) - distanceKm(b, geo.position!)) : places), [places, geo.position])
 
   return (
-    <Section title={`All ${RECORD.plural}`} action={<a href="#/new" className="text-sm font-semibold text-accent hover:underline">+ Add</a>}>
+    <Section title={`All ${RECORD.plural}`} action={<Link href="/new" className="text-sm font-semibold text-accent hover:underline">+ Add</Link>}>
       <div className="mb-4"><FilterBar value={filter} onChange={setFilter} categories={categories} onLocate={geo.locate} locating={geo.busy} /></div>
       {geo.error ? <p role="alert" className="mb-2 text-xs text-danger">{geo.error}</p> : null}
       {state.kind === 'ready' ? <p className="mb-2 text-xs text-muted">{state.total} {state.total === 1 ? RECORD.noun : RECORD.plural}{geo.position ? ', nearest first' : ''}</p> : null}

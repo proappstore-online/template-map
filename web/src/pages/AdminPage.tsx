@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Button, Input } from '@proappstore/sdk/ui'
 import { batch, q, x, when, RECORD, type Category, type CategoryStat, type Place } from '../api'
-import { Badge, Field, Section, State, selectClass, stateFor } from '../components'
+import { Badge, Field, Link, Section, State, selectClass, stateFor } from '../components'
 import { useRoles } from '../hooks'
 
 /** The management table: every record in every status, and the categories. App roles admin / editor only — the actions refuse everyone else. */
@@ -80,7 +80,7 @@ export function AdminPage() {
             <tbody>
               {places.map((p) => (
                 <tr key={p.id} className="border-t border-line">
-                  <td className="py-2"><a href={`#/p/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</a></td>
+                  <td className="py-2"><Link href={`/place/${p.id}`} className="font-medium text-ink hover:underline">{p.name}</Link></td>
                   <td className="text-muted">{p.owner_name || p.owner_id}</td>
                   <td><select aria-label={`Category for ${p.name}`} value={p.category_id ?? ''} onChange={(e) => recategorise(p, e.target.value)} className={selectClass + ' w-auto py-1'}><option value="">None</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></td>
                   <td><Badge value={p.status} /></td>
